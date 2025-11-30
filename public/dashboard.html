@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 250px;
+            background-color: #333;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        .sidebar h2 {
+            text-align: center;
+        }
+
+        .sidebar nav {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar a {
+            text-decoration: none;
+            padding: 10px;
+            display: block;
+            margin-bottom: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .sidebar a:hover,
+        .sidebar a.active {
+            background-color: #555;
+            color: white;
+        }
+
+        .sidebar .logout {
+            margin-top: auto;
+            background-color: #d9534f;
+            text-align: center;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background-color: #f4f4f4;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .emp-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            position: relative;
+        }
+
+        .emp-photo {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-bottom: 10px;
+            background-color: #eee;
+        }
+
+        .status-light {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            border: 2px solid white;
+        }
+
+        .status-working {
+            background-color: #28a745;
+        }
+
+        .status-leave {
+            background-color: #dc3545;
+        }
+
+        .status-break {
+            background-color: #ffc107;
+        }
+
+        .chat-container {
+            display: flex;
+            height: 80vh;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .chat-sidebar {
+            width: 300px;
+            border-right: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #chatSearch {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-bottom: 2px solid #007bff;
+            box-sizing: border-box;
+            outline: none;
+            flex-shrink: 0;
+            background-color: #f8f9fa;
+            font-size: 14px;
+        }
+
+        #chatSearch::placeholder {
+            color: #6c757d;
+        }
+
+        #chatSearch:focus {
+            background-color: #fff;
+            border-bottom-color: #0056b3;
+        }
+
+        #chatUserList {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .chat-user {
+            padding: 10px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+
+        .chat-user:hover,
+        .chat-user.active {
+            background-color: #f0f0f0;
+        }
+
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .message {
+            padding: 8px 12px;
+            border-radius: 15px;
+            max-width: 70%;
+        }
+
+        .message.sent {
+            background-color: #007bff;
+            color: white;
+            align-self: flex-end;
+        }
+
+        .message.received {
+            background-color: #e9ecef;
+            align-self: flex-start;
+        }
+
+        .chat-input {
+            padding: 10px;
+            border-top: 1px solid #ddd;
+            display: flex;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            margin-right: 10px;
+        }
+
+        .form-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        #loginOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .login-box {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            width: 300px;
+        }
+
+        .toast-notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: #333;
+            color: white;
+            padding: 15px;
+            border-radius: 5px;
+            z-index: 2000;
+            animation: slideIn 0.5s;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+            }
+
+            to {
+                transform: translateX(0);
+            }
+        }
+
+        .notification-item {
+            padding: 5px;
+            border-bottom: 1px solid #555;
+            cursor: pointer;
+        }
+
+        .notification-item:hover {
+            background-color: #444;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Login Overlay -->
+    <div id="loginOverlay">
+        <div class="login-box">
+            <h2 style="text-align: center;">Login</h2>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="username" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="password" required>
+                </div>
+                <button type="submit" style="width: 100%;">Login</button>
+            </form>
+            <p style="text-align: center; margin-top: 10px;"><a href="index.html">Back to Home</a></p>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar hidden" id="sidebar">
+        <h2>Dashboard</h2>
+        <div id="userProfileSmall" style="text-align: center; margin-bottom: 20px;">
+            <img id="sidebarPhoto" src="/photos/default.png" class="emp-photo"
+                style="width: 60px; height: 60px; margin: 0 auto;">
+            <p id="sidebarName" style="margin: 5px 0; font-weight: bold;"></p>
+        </div>
+
+        <nav>
+            <a onclick="showSection('home')" class="active">Home / Status</a>
+            <a onclick="showSection('chat')">Messages</a>
+            <a onclick="showSection('profile')">My Profile</a>
+            <a onclick=" showSection('statusUpdate')">Status Update</a>
+            <a onclick="showSection('leaves')">Leaves</a>
+
+            <div id="notifications" style="margin-top: 20px; padding: 10px; border-top: 1px solid #555;">
+                <h3>Notifications <span id="notificationBadge"
+                        style="background: red; padding: 2px 6px; border-radius: 50%; font-size: 0.8em;"
+                        class="hidden">0</span></h3>
+                <div id="notificationList" style="font-size: 0.9em; max-height: 150px; overflow-y: auto;"></div>
+            </div>
+
+            <div id="adminLinks" class="hidden">
+                <hr style="border-color: #555;">
+                <a onclick="showSection('adminEmployees')">Manage Employees</a>
+                <a onclick="showSection('adminLeaves')">Approve Leaves</a>
+                <a onclick="showSection('adminJobs')">Job Listings</a>
+            </div>
+
+            <a id="logoutBtn" class="logout">Logout</a>
+        </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content hidden" id="mainContent">
+
+        <!-- Home / Status Grid -->
+        <div id="homeSection">
+            <h1>Team Status</h1>
+            <div id="statusGrid" class="grid-container"></div>
+        </div>
+
+        <!-- Chat Section -->
+        <div id="chatSection" class="hidden">
+            <h1>Messages</h1>
+            <div class="chat-container">
+                <div class="chat-sidebar">
+                    <input type="text" id="chatSearch" placeholder="Search employees..." oninput="filterChatUsers()">
+                    <div id="chatUserList">
+                        <div class="chat-user active" onclick="selectChat(null, 'General')">General Group</div>
+                    </div>
+                </div>
+                <div class="chat-area">
+                    <div id="callControls" class="hidden"
+                        style="padding: 10px; background: #f0f0f0; border-bottom: 1px solid #ddd; display: flex; gap: 10px;">
+                        <button onclick="startVoiceCall()"
+                            style="padding: 8px 15px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer;">📞
+                            Voice Call</button>
+                        <button onclick="startVideoCall()"
+                            style="padding: 8px 15px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">📹
+                            Video Call</button>
+                    </div>
+                    <div class="messages" id="messageList"></div>
+                    <form class="chat-input" id="chatForm">
+                        <input type="text" id="messageInput" placeholder="Type a message..." required>
+                        <button type="submit">Send</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Profile Section -->
+        <div id="profileSection" class="hidden">
+            <h1>My Profile</h1>
+            <div class="form-card">
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <img id="profilePhoto" src="/photos/default.png" class="emp-photo"
+                        style="width: 100px; height: 100px;">
+                    <form id="photoForm" style="margin-top: 10px;">
+                        <input type="file" id="photoInput" accept="image/*" style="display: none;"
+                            onchange="uploadPhoto()">
+                        <button type="button" onclick="document.getElementById('photoInput').click()"
+                            style="margin-top: 5px; padding: 5px 10px; font-size: 0.8em;">Change Photo</button>
+                    </form>
+                </div>
+
+                <form id="profileForm">
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="profileEmail">
+                    </div>
+                    <div class="form-group">
+                        <label>Phone</label>
+                        <input type="text" id="profilePhone">
+                    </div>
+                    <div class="form-group">
+                        <label>Designation</label>
+                        <input type="text" id="profileDesignation">
+                    </div>
+                    <div class="form-group">
+                        <label>Department</label>
+                        <input type="text" id="profileDepartment">
+                    </div>
+                    <button type="submit"> Update Profile</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Status Update Section -->
+        <div id="statusUpdateSection" class="hidden">
+            <h1>Status Update</h1>
+            <div class="form-card">
+                <form id="statusForm">
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select id="newStatus">
+                            <option value="Working">Working</option>
+                            <option value="On Leave">On Leave</option>
+                            <option value="Break">Break</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Location</label>
+                        <div style="display: flex; gap: 10px;">
+                            <input type="text" id="newLocation" placeholder="Enter location or use GPS">
+                            <button type="button" onclick="getGPSLocation()" style="width: auto;">Get GPS</button>
+                        </div>
+                    </div>
+                    <button type="submit">Update Status</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Leaves Section -->
+        <div id="leavesSection" class="hidden">
+            <h1>Leave Management</h1>
+            <div class="form-card">
+                <h3>Apply for Leave</h3>
+                <p>Leaves Left: <span id="leavesLeft"></span></p>
+                <form id="leaveForm">
+                    <div class="form-group">
+                        <label>Start Date</label>
+                        <input type="date" id="startDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label>End Date</label>
+                        <input type="date" id="endDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Reason</label>
+                        <textarea id="reason" required></textarea>
+                    </div>
+                    <button type="submit">Apply</button>
+                </form>
+            </div>
+            <div class="card">
+                <h3>My History</h3>
+                <table id="myLeavesTable" style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Admin: Employees -->
+        <div id="adminEmployeesSection" class="hidden">
+            <h1>Manage Employees</h1>
+            <div class="form-card">
+                <h3>Create New Employee</h3>
+                <form id="createEmployeeForm">
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" id="newEmpUsername" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="newEmpPassword" required>
+                    </div>
+                    <button type="submit">Create</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Admin: Leaves -->
+        <div id="adminLeavesSection" class="hidden">
+            <h1>Approve Leaves</h1>
+            <table id="allLeavesTable" style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr>
+                        <th>Employee</th>
+                        <th>Dates</th>
+                        <th>Reason</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- Admin: Jobs -->
+        <div id="adminJobsSection" class="hidden">
+            <h1>Job Listings</h1>
+            <div class="form-card">
+                <h3>Post New Job</h3>
+                <form id="postJobForm">
+                    <div class="form-group">
+                        <label>Title</label>
+                        <input type="text" id="jobTitle" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea id="jobDesc" required></textarea>
+                    </div>
+                    <button type="submit">Post</button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Video Call Overlay -->
+    <div id="videoCallOverlay" class="hidden"
+        style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 3000; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+        <div style="position: relative; width: 90%; max-width: 1200px; height: 80%;">
+            <video id="remoteVideo" autoplay playsinline
+                style="width: 100%; height: 100%; background: #000; border-radius: 8px;"></video>
+            <video id="localVideo" autoplay playsinline muted
+                style="position: absolute; bottom: 20px; right: 20px; width: 200px; height: 150px; background: #000; border-radius: 8px; border: 2px solid white;"></video>
+            <div
+                style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 15px; background: rgba(0,0,0,0.7); padding: 15px; border-radius: 50px;">
+                <button id="muteBtn" onclick="toggleMute()"
+                    style="padding: 12px 20px; background: #555; color: white; border: none; border-radius: 25px; cursor: pointer;">🎤
+                    Mute</button>
+                <button id="videoBtn" onclick="toggleVideo()"
+                    style="padding: 12px 20px; background: #555; color: white; border: none; border-radius: 25px; cursor: pointer;">📹
+                    Video</button>
+                <button id="screenShareBtn" onclick="toggleScreenShare()" class="hidden"
+                    style="padding: 12px 20px; background: #555; color: white; border: none; border-radius: 25px; cursor: pointer;">🖥️
+                    Screen</button>
+                <button onclick="endCall()"
+                    style="padding: 12px 20px; background: #dc3545; color: white; border: none; border-radius: 25px; cursor: pointer;">❌
+                    End Call</button>
+            </div>
+            <div id="callStatus"
+                style="position: absolute; top: 20px; left: 20px; background: rgba(0,0,0,0.7); color: white; padding: 10px 15px; border-radius: 5px;">
+                Connecting...
+            </div>
+        </div>
+    </div>
+
+    <!-- Incoming Call Notification -->
+    <div id="incomingCallNotification" class="hidden"
+        style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); z-index: 3001; text-align: center;">
+        <h2 id="callerName">Incoming Call...</h2>
+        <p id="callType">Voice Call</p>
+        <div style="display: flex; gap: 15px; margin-top: 20px; justify-content: center;">
+            <button onclick="acceptCall()"
+                style="padding: 12px 30px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer;">Accept</button>
+            <button onclick="rejectCall()"
+                style="padding: 12px 30px; background: #dc3545; color: white; border: none; border-radius: 5px; cursor: pointer;">Reject</button>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="dashboard.js"></script>
+</body>
+
+</html>
