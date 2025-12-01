@@ -2,7 +2,7 @@ const express = require('express');
 const bodyParser = require('body-parser');
 const cors = require('cors');
 const path = require('path');
-
+const bcrypt = require('bcrypt');
 
 const http = require('http');
 const { Server } = require('socket.io');
@@ -145,6 +145,27 @@ io.on('connection', (socket) => {
     });
 });
 
+// Seed Admin User Function
+const seedAdminUser = async () => {
+    try {
+        const adminExists = await User.findOne({ where: { username: 'admin' } });
+
+        if (!adminExists) {
+            const hashedPassword = await bcrypt.hash('admin123', 10);
+            await User.create({
+                username: 'admin',
+                password: hashedPassword,
+                role: 'admin'
+            });
+            console.log('✓ Admin user created successfully: admin / admin123');
+        } else {
+            console.log('✓ Admin user already exists');
+        }
+    } catch (err) {
+        console.error('Error seeding admin user:', err.message);
+    }
+};
+
 // Database Sync and Server Start
 const syncDatabase = async () => {
     try {
@@ -161,6 +182,9 @@ const syncDatabase = async () => {
         }
 
         console.log('Database synced');
+
+        // Seed admin user
+        await seedAdminUser();
         server.listen(PORT, () => {
             console.log(`Server is running on http://localhost:${PORT}`);
         });
