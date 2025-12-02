@@ -24,6 +24,9 @@ app.use(cors());
 app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/lib/chart.js', express.static(path.join(__dirname, 'node_modules/chart.js/dist')));
+app.use('/lib/fullcalendar-core', express.static(path.join(__dirname, 'node_modules/@fullcalendar/core')));
+app.use('/lib/fullcalendar-daygrid', express.static(path.join(__dirname, 'node_modules/@fullcalendar/daygrid')));
 
 // Routes Placeholder
 app.use('/api/auth', require('./routes/auth'));
@@ -33,6 +36,7 @@ app.use('/api/jobs', require('./routes/jobs'));
 app.use('/api/chat', require('./routes/chat'));
 app.use('/api/upload', require('./routes/upload'));
 app.use('/api/notifications', require('./routes/notifications'));
+app.use('/api/analytics', require('./routes/analytics'));
 
 // Socket.io Logic
 io.on('connection', (socket) => {

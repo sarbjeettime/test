@@ -16,162 +16,180 @@ if (token) {
 }
 
 // Login
-document.getElementById('loginForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const username = document.getElementById('username').value;
-    const password = document.getElementById('password').value;
+// Login
+const loginForm = document.getElementById('loginForm');
+if (loginForm) {
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
 
-    const res = await fetch(`${API_URL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+        const res = await fetch(`${API_URL}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+
+        const data = await res.json();
+        if (res.ok) {
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('role', data.role);
+            initializeDashboard();
+        } else {
+            alert(data.message);
+        }
     });
-
-    const data = await res.json();
-    if (res.ok) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('role', data.role);
-        initializeDashboard();
-    } else {
-        alert(data.message);
-    }
-});
+}
 
 // Logout
-document.getElementById('logoutBtn').addEventListener('click', () => {
-    localStorage.clear();
-    location.reload();
-});
-
-async function initializeDashboard() {
-    loginOverlay.classList.add('hidden');
-    sidebar.classList.remove('hidden');
-    mainContent.classList.remove('hidden');
-
-    // Fetch My Profile
-    const token = localStorage.getItem('token');
-    const res = await fetch(`${API_URL}/employees/me`, { headers: { 'Authorization': `Bearer ${token}` } });
-
-    if (!res.ok) {
+// Logout
+const logoutBtn = document.getElementById('logoutBtn');
+if (logoutBtn) {
+    logoutBtn.addEventListener('click', () => {
         localStorage.clear();
         location.reload();
-        return;
+    });
+}
+
+async function initializeDashboard() {
+    try {
+        loginOverlay.classList.add('hidden');
+        sidebar.classList.remove('hidden');
+        mainContent.classList.remove('hidden');
+
+        // Fetch My Profile
+        const token = localStorage.getItem('token');
+        const res = await fetch(`${API_URL}/employees/me`, { headers: { 'Authorization': `Bearer ${token}` } });
+
+        if (!res.ok) {
+            localStorage.clear();
+            location.reload();
+            return;
+        }
+
+        currentUser = await res.json();
+
+        // Update Sidebar Profile
+        const sidebarName = document.getElementById('sidebarName');
+        if (sidebarName) sidebarName.textContent = currentUser.username;
+
+        if (currentUser.photoUrl) {
+            const sidebarPhoto = document.getElementById('sidebarPhoto');
+            const profilePhoto = document.getElementById('profilePhoto');
+            if (sidebarPhoto) sidebarPhoto.src = currentUser.photoUrl;
+            if (profilePhoto) profilePhoto.src = currentUser.photoUrl;
+        }
+
+        // Populate Profile Form Fields
+        document.getElementById('profileEmail').value = currentUser.email || '';
+        document.getElementById('profilePhone').value = currentUser.phone || '';
+        document.getElementById('profileDesignation').value = currentUser.designation || '';
+        document.getElementById('profileDepartment').value = currentUser.department || '';
+
+        // Populate Status Form Fields
+        document.getElementById('newStatus').value = currentUser.status;
+        document.getElementById('newLocation').value = currentUser.location;
+
+        // Show Admin Links
+        if (currentUser.role === 'admin') {
+            adminLinks.classList.remove('hidden');
+            document.getElementById('analyticsLinks')?.classList.remove('hidden');
+        }
+
+        // Initialize Socket.io
+        if (!socket) {
+            socket = io();
+            socket.emit('join', currentUser.id);
+
+            socket.on('receiveMessage', (message) => {
+                // If in General and message is for General (receiver_id is null)
+                if (!currentChatUserId && !message.receiver_id) {
+                    appendMessage(message);
+                }
+                // If in DM and message is from/to the current chat user
+                else if (currentChatUserId && (message.sender_id == currentChatUserId || message.receiver_id == currentChatUserId)) {
+                    appendMessage(message);
+                }
+
+                // Show notification if message received when not in chat section or from different user
+                const currentSection = document.querySelector('[id$="Section"]:not(.hidden)');
+                if (message.sender_id !== currentUser.id &&
+                    (currentSection?.id !== 'chatSection' || currentChatUserId != message.sender_id)) {
+                    const senderName = message.Sender ? message.Sender.username : 'Someone';
+                    showNotification(`New message from ${senderName}`);
+                }
+            });
+
+            socket.on('notification', (notification) => {
+                showNotification(notification.content);
+                loadNotifications();
+            });
+
+            // WebRTC: Handle incoming call
+            socket.on('call-offer', async (data) => {
+                incomingCallData = data;
+
+                // Get caller's username
+                try {
+                    const token = localStorage.getItem('token');
+                    const res = await fetch(`${API_URL}/employees`, { headers: { 'Authorization': `Bearer ${token}` } });
+                    const employees = await res.json();
+                    const caller = employees.find(emp => emp.id == data.from);
+                    const callerName = caller ? caller.username : 'Unknown';
+
+                    document.getElementById('callerName').textContent = callerName + ' is calling...';
+                } catch (err) {
+                    document.getElementById('callerName').textContent = 'Incoming call...';
+                }
+
+                document.getElementById('callType').textContent = data.isVideo ? '📹 Video Call' : '📞 Voice Call';
+                document.getElementById('incomingCallNotification').classList.remove('hidden');
+
+                // Play ringtone sound (optional - you can add audio element)
+                showNotification(`Incoming ${data.isVideo ? 'video' : 'voice'} call!`);
+            });
+
+            // WebRTC: Handle call answer
+            socket.on('call-answer', async (data) => {
+                if (peerConnection) {
+                    await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+                }
+            });
+
+            // WebRTC: Handle ICE candidates
+            socket.on('ice-candidate', async (data) => {
+                if (peerConnection) {
+                    await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
+                }
+            });
+
+            // WebRTC: Handle call rejection
+            socket.on('call-reject', () => {
+                alert('Call was rejected');
+                endCall();
+            });
+
+            // WebRTC: Handle call end
+            socket.on('call-end', () => {
+                endCall();
+            });
+        }
+
+        // Load initial notifications
+        loadNotifications();
+
+        // Load Initial View
+        showSection('home');
+    } catch (error) {
+        console.error("Dashboard Initialization Error:", error);
+        alert("Failed to load dashboard: " + error.message);
     }
-
-    currentUser = await res.json();
-
-    // Update Sidebar Profile
-    document.getElementById('sidebarName').textContent = currentUser.username;
-    if (currentUser.photoUrl) {
-        document.getElementById('sidebarPhoto').src = currentUser.photoUrl;
-        document.getElementById('profilePhoto').src = currentUser.photoUrl;
-    }
-
-    // Populate Profile Form Fields
-    document.getElementById('profileEmail').value = currentUser.email || '';
-    document.getElementById('profilePhone').value = currentUser.phone || '';
-    document.getElementById('profileDesignation').value = currentUser.designation || '';
-    document.getElementById('profileDepartment').value = currentUser.department || '';
-
-    // Populate Status Form Fields
-    document.getElementById('newStatus').value = currentUser.status;
-    document.getElementById('newLocation').value = currentUser.location;
-
-    // Show Admin Links
-    if (currentUser.role === 'admin') {
-        adminLinks.classList.remove('hidden');
-    }
-
-    // Initialize Socket.io
-    if (!socket) {
-        socket = io();
-        socket.emit('join', currentUser.id);
-
-        socket.on('receiveMessage', (message) => {
-            // If in General and message is for General (receiver_id is null)
-            if (!currentChatUserId && !message.receiver_id) {
-                appendMessage(message);
-            }
-            // If in DM and message is from/to the current chat user
-            else if (currentChatUserId && (message.sender_id == currentChatUserId || message.receiver_id == currentChatUserId)) {
-                appendMessage(message);
-            }
-
-            // Show notification if message received when not in chat section or from different user
-            const currentSection = document.querySelector('[id$="Section"]:not(.hidden)');
-            if (message.sender_id !== currentUser.id &&
-                (currentSection?.id !== 'chatSection' || currentChatUserId != message.sender_id)) {
-                const senderName = message.Sender ? message.Sender.username : 'Someone';
-                showNotification(`New message from ${senderName}`);
-            }
-        });
-
-        socket.on('notification', (notification) => {
-            showNotification(notification.content);
-            loadNotifications();
-        });
-
-        // WebRTC: Handle incoming call
-        socket.on('call-offer', async (data) => {
-            incomingCallData = data;
-
-            // Get caller's username
-            try {
-                const token = localStorage.getItem('token');
-                const res = await fetch(`${API_URL}/employees`, { headers: { 'Authorization': `Bearer ${token}` } });
-                const employees = await res.json();
-                const caller = employees.find(emp => emp.id == data.from);
-                const callerName = caller ? caller.username : 'Unknown';
-
-                document.getElementById('callerName').textContent = callerName + ' is calling...';
-            } catch (err) {
-                document.getElementById('callerName').textContent = 'Incoming call...';
-            }
-
-            document.getElementById('callType').textContent = data.isVideo ? '📹 Video Call' : '📞 Voice Call';
-            document.getElementById('incomingCallNotification').classList.remove('hidden');
-
-            // Play ringtone sound (optional - you can add audio element)
-            showNotification(`Incoming ${data.isVideo ? 'video' : 'voice'} call!`);
-        });
-
-        // WebRTC: Handle call answer
-        socket.on('call-answer', async (data) => {
-            if (peerConnection) {
-                await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
-            }
-        });
-
-        // WebRTC: Handle ICE candidates
-        socket.on('ice-candidate', async (data) => {
-            if (peerConnection) {
-                await peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
-            }
-        });
-
-        // WebRTC: Handle call rejection
-        socket.on('call-reject', () => {
-            alert('Call was rejected');
-            endCall();
-        });
-
-        // WebRTC: Handle call end
-        socket.on('call-end', () => {
-            endCall();
-        });
-    }
-
-    // Load initial notifications
-    loadNotifications();
-
-    // Load Initial View
-    showSection('home');
 }
 
 // Navigation
 window.showSection = function (sectionId) {
     // Hide all sections
-    const sections = ['homeSection', 'chatSection', 'profileSection', 'statusUpdateSection', 'leavesSection', 'adminEmployeesSection', 'adminLeavesSection', 'adminJobsSection'];
+    const sections = ['homeSection', 'chatSection', 'profileSection', 'statusUpdateSection', 'leavesSection', 'adminEmployeesSection', 'adminLeavesSection', 'adminJobsSection', 'analyticsSection', 'calendarSection'];
     sections.forEach(id => document.getElementById(id).classList.add('hidden'));
 
     // Show selected
@@ -188,6 +206,8 @@ window.showSection = function (sectionId) {
     if (sectionId === 'leaves') loadLeaves();
     if (sectionId === 'adminEmployees') loadAdminEmployees();
     if (sectionId === 'adminLeaves') loadAdminLeaves();
+    if (sectionId === 'analytics' && window.analyticsDashboard) window.analyticsDashboard.loadDashboardData();
+    if (sectionId === 'calendar' && window.teamCalendar) window.teamCalendar.renderCalendar();
 };
 
 // --- Home / Status Grid ---
@@ -289,25 +309,33 @@ function appendMessage(msg) {
         content = `<strong>${msg.Sender ? msg.Sender.username : 'Unknown'}</strong><br>${msg.content}`;
     }
 
+    // Check for mentions
+    if (!isMe && msg.content.includes(`@${currentUser.username}`)) {
+        div.classList.add('highlight');
+    }
+
     div.innerHTML = content;
     container.appendChild(div);
     container.scrollTop = container.scrollHeight;
 }
 
-document.getElementById('chatForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const input = document.getElementById('messageInput');
-    const content = input.value;
-    if (!content) return;
+const chatForm = document.getElementById('chatForm');
+if (chatForm) {
+    chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('messageInput');
+        const content = input.value;
+        if (!content) return;
 
-    socket.emit('sendMessage', {
-        sender_id: currentUser.id,
-        receiver_id: currentChatUserId, // null for group
-        content: content
+        socket.emit('sendMessage', {
+            sender_id: currentUser.id,
+            receiver_id: currentChatUserId, // null for group
+            content: content
+        });
+
+        input.value = '';
     });
-
-    input.value = '';
-});
+}
 
 // --- Notifications ---
 async function loadNotifications() {
@@ -379,39 +407,47 @@ window.uploadPhoto = async function () {
 };
 
 // Status Form Handler - Only handles status and location
-document.getElementById('statusForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const status = document.getElementById('newStatus').value;
-    const location = document.getElementById('newLocation').value;
+// Status Form Handler - Only handles status and location
+const statusForm = document.getElementById('statusForm');
+if (statusForm) {
+    statusForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const status = document.getElementById('newStatus').value;
+        const location = document.getElementById('newLocation').value;
 
-    const token = localStorage.getItem('token');
+        const token = localStorage.getItem('token');
 
-    await fetch(`${API_URL}/employees/status`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ status, location })
+        await fetch(`${API_URL}/employees/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ status, location })
+        });
+        alert('Status updated successfully!');
+        loadStatusGrid(); // Refresh the status grid
     });
-    alert('Status updated successfully!');
-    loadStatusGrid(); // Refresh the status grid
-});
+}
 
 // Profile Form Handler - Only handles profile fields
-document.getElementById('profileForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const email = document.getElementById('profileEmail').value;
-    const phone = document.getElementById('profilePhone').value;
-    const designation = document.getElementById('profileDesignation').value;
-    const department = document.getElementById('profileDepartment').value;
+// Profile Form Handler - Only handles profile fields
+const profileForm = document.getElementById('profileForm');
+if (profileForm) {
+    profileForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('profileEmail').value;
+        const phone = document.getElementById('profilePhone').value;
+        const designation = document.getElementById('profileDesignation').value;
+        const department = document.getElementById('profileDepartment').value;
 
-    const token = localStorage.getItem('token');
+        const token = localStorage.getItem('token');
 
-    await fetch(`${API_URL}/employees/status`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ email, phone, designation, department })
+        await fetch(`${API_URL}/employees/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ email, phone, designation, department })
+        });
+        alert('Profile updated successfully!');
     });
-    alert('Profile updated successfully!');
-});
+}
 
 function getGPSLocation() {
     if (!navigator.geolocation) {
@@ -449,21 +485,24 @@ async function loadLeaves() {
     tbody.innerHTML = leaves.map(l => `<tr><td>${l.start_date}</td><td>${l.end_date}</td><td>${l.status}</td></tr>`).join('');
 }
 
-document.getElementById('leaveForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const start_date = document.getElementById('startDate').value;
-    const end_date = document.getElementById('endDate').value;
-    const reason = document.getElementById('reason').value;
-    const token = localStorage.getItem('token');
+const leaveForm = document.getElementById('leaveForm');
+if (leaveForm) {
+    leaveForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const start_date = document.getElementById('startDate').value;
+        const end_date = document.getElementById('endDate').value;
+        const reason = document.getElementById('reason').value;
+        const token = localStorage.getItem('token');
 
-    await fetch(`${API_URL}/leaves`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ start_date, end_date, reason })
+        await fetch(`${API_URL}/leaves`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ start_date, end_date, reason })
+        });
+        alert('Leave applied');
+        loadLeaves();
     });
-    alert('Leave applied');
-    loadLeaves();
-});
+}
 
 async function loadAdminLeaves() {
     const token = localStorage.getItem('token');
@@ -496,35 +535,41 @@ window.updateLeave = async function (id, status) {
     loadAdminLeaves();
 };
 
-document.getElementById('postJobForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const title = document.getElementById('jobTitle').value;
-    const description = document.getElementById('jobDesc').value;
-    const token = localStorage.getItem('token');
+const postJobForm = document.getElementById('postJobForm');
+if (postJobForm) {
+    postJobForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const title = document.getElementById('jobTitle').value;
+        const description = document.getElementById('jobDesc').value;
+        const token = localStorage.getItem('token');
 
-    await fetch(`${API_URL}/jobs`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ title, description })
+        await fetch(`${API_URL}/jobs`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ title, description })
+        });
+        alert('Job posted');
+        e.target.reset();
     });
-    alert('Job posted');
-    e.target.reset();
-});
+}
 
-document.getElementById('createEmployeeForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const username = document.getElementById('newEmpUsername').value;
-    const password = document.getElementById('newEmpPassword').value;
-    const token = localStorage.getItem('token');
+const createEmployeeForm = document.getElementById('createEmployeeForm');
+if (createEmployeeForm) {
+    createEmployeeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('newEmpUsername').value;
+        const password = document.getElementById('newEmpPassword').value;
+        const token = localStorage.getItem('token');
 
-    await fetch(`${API_URL}/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ username, password, role: 'employee' })
+        await fetch(`${API_URL}/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ username, password, role: 'employee' })
+        });
+        alert('Employee created');
+        e.target.reset();
     });
-    alert('Employee created');
-    e.target.reset();
-});
+}
 
 async function loadAdminEmployees() {
     // This function can be implemented to list all employees for admin
@@ -640,17 +685,17 @@ async function initiateCall(video) {
     }
 }
 
-window.acceptCall = async function () {
+window.acceptCall = async function (withVideo = true) {
     document.getElementById('incomingCallNotification').classList.add('hidden');
 
     try {
         // Get local media stream
         localStream = await navigator.mediaDevices.getUserMedia({
             audio: true,
-            video: incomingCallData.isVideo
+            video: withVideo
         });
 
-        isVideoCall = incomingCallData.isVideo;
+        isVideoCall = withVideo;
 
         // Show call UI
         document.getElementById('videoCallOverlay').classList.remove('hidden');
@@ -745,6 +790,9 @@ window.toggleScreenShare = async function () {
         const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
         if (sender) {
             sender.replaceTrack(screenTrack);
+        } else {
+            // If no video sender (audio-only call), add the track
+            peerConnection.addTrack(screenTrack, screenStream);
         }
 
         // Update local video
@@ -754,13 +802,70 @@ window.toggleScreenShare = async function () {
             // When screen sharing stops, switch back to camera
             if (localStream) {
                 const videoTrack = localStream.getVideoTracks()[0];
-                sender.replaceTrack(videoTrack);
-                document.getElementById('localVideo').srcObject = localStream;
+                if (videoTrack && sender) {
+                    sender.replaceTrack(videoTrack);
+                    document.getElementById('localVideo').srcObject = localStream;
+                } else {
+                    // If switching back to nothing (audio only), just stop showing screen
+                    document.getElementById('localVideo').srcObject = localStream; // Should be audio only or null
+                }
             }
         };
     } catch (error) {
         console.error('Error sharing screen:', error);
         alert('Could not share screen: ' + error.message);
+    }
+};
+
+window.switchCamera = async function () {
+    if (!localStream) return;
+
+    const videoTrack = localStream.getVideoTracks()[0];
+    if (!videoTrack) {
+        alert("No video enabled to switch camera.");
+        return;
+    }
+
+    try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(d => d.kind === 'videoinput');
+
+        if (videoDevices.length < 2) {
+            alert("Only one camera found.");
+            return;
+        }
+
+        const currentSettings = videoTrack.getSettings();
+        const currentDeviceId = currentSettings.deviceId;
+
+        // Find next device
+        const currentIndex = videoDevices.findIndex(d => d.deviceId === currentDeviceId);
+        const nextDevice = videoDevices[(currentIndex + 1) % videoDevices.length];
+
+        const newStream = await navigator.mediaDevices.getUserMedia({
+            video: { deviceId: { exact: nextDevice.deviceId } },
+            audio: false // Don't re-request audio
+        });
+
+        const newVideoTrack = newStream.getVideoTracks()[0];
+
+        // Replace track in peer connection
+        const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
+        if (sender) {
+            await sender.replaceTrack(newVideoTrack);
+        }
+
+        // Update local stream and video element
+        localStream.removeTrack(videoTrack);
+        localStream.addTrack(newVideoTrack);
+        document.getElementById('localVideo').srcObject = localStream;
+
+        // Stop old track
+        videoTrack.stop();
+
+    } catch (error) {
+        console.error("Error switching camera:", error);
+        alert("Error switching camera: " + error.message);
     }
 };
 

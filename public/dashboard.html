@@ -5,6 +5,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Employee Dashboard</title>
+    <link rel="stylesheet" href="modern-styles.css">
+    <script>
+        window.onerror = function (msg, url, line, col, error) {
+            alert("Error: " + msg + "\nurl: " + url + "\nline: " + line);
+            return false;
+        };
+    </script>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -322,51 +329,48 @@
                 </div>
                 <button type="submit" style="width: 100%;">Login</button>
             </form>
-            <p style="text-align: center; margin-top: 10px;"><a href="index.html">Back to Home</a></p>
         </div>
     </div>
 
     <!-- Sidebar -->
-    <div class="sidebar hidden" id="sidebar">
-        <h2>Dashboard</h2>
-        <div id="userProfileSmall" style="text-align: center; margin-bottom: 20px;">
+    <div id="sidebar" class="sidebar hidden">
+        <div style="text-align: center; margin-bottom: 20px;">
             <img id="sidebarPhoto" src="/photos/default.png" class="emp-photo"
-                style="width: 60px; height: 60px; margin: 0 auto;">
-            <p id="sidebarName" style="margin: 5px 0; font-weight: bold;"></p>
+                style="width: 80px; height: 80px; margin: 0 auto;">
+            <h3 id="sidebarName" style="margin: 10px 0;">User</h3>
         </div>
-
         <nav>
-            <a onclick="showSection('home')" class="active">Home / Status</a>
-            <a onclick="showSection('chat')">Messages</a>
-            <a onclick="showSection('profile')">My Profile</a>
-            <a onclick=" showSection('statusUpdate')">Status Update</a>
-            <a onclick="showSection('leaves')">Leaves</a>
-
-            <div id="notifications" style="margin-top: 20px; padding: 10px; border-top: 1px solid #555;">
-                <h3>Notifications <span id="notificationBadge"
-                        style="background: red; padding: 2px 6px; border-radius: 50%; font-size: 0.8em;"
-                        class="hidden">0</span></h3>
-                <div id="notificationList" style="font-size: 0.9em; max-height: 150px; overflow-y: auto;"></div>
-            </div>
+            <a onclick="showSection('home')" class="active">🏠 Home</a>
+            <a onclick="showSection('chat')">💬 Messages <span id="notificationBadge" class="hidden"
+                    style="background: red; padding: 2px 6px; border-radius: 10px; font-size: 0.8em;">0</span></a>
+            <a onclick="showSection('profile')">👤 My Profile</a>
+            <a onclick="showSection('statusUpdate')">📢 Update Status</a>
+            <a onclick="showSection('leaves')">📅 Leaves</a>
+            <a onclick="showSection('calendar')">🗓️ Calendar</a>
 
             <div id="adminLinks" class="hidden">
                 <hr style="border-color: #555;">
-                <a onclick="showSection('adminEmployees')">Manage Employees</a>
-                <a onclick="showSection('adminLeaves')">Approve Leaves</a>
-                <a onclick="showSection('adminJobs')">Job Listings</a>
+                <p style="color: #aaa; font-size: 0.8em; padding-left: 10px;">ADMIN</p>
+                <a onclick="showSection('adminEmployees')">👥 Manage Employees</a>
+                <a onclick="showSection('adminLeaves')">✅ Approve Leaves</a>
+                <a onclick="showSection('adminJobs')">📢 Post Jobs</a>
+                <div id="analyticsLinks" class="hidden">
+                    <a onclick="showSection('analytics')">📊 Analytics</a>
+                </div>
             </div>
-
-            <a id="logoutBtn" class="logout">Logout</a>
         </nav>
+        <a id="logoutBtn" class="logout">🚪 Logout</a>
     </div>
 
     <!-- Main Content -->
-    <div class="main-content hidden" id="mainContent">
+    <div id="mainContent" class="main-content hidden">
 
-        <!-- Home / Status Grid -->
+        <!-- Home Section -->
         <div id="homeSection">
             <h1>Team Status</h1>
-            <div id="statusGrid" class="grid-container"></div>
+            <div id="statusGrid" class="grid-container">
+                <!-- Employee cards injected here -->
+            </div>
         </div>
 
         <!-- Chat Section -->
@@ -376,7 +380,8 @@
                 <div class="chat-sidebar">
                     <input type="text" id="chatSearch" placeholder="Search employees..." oninput="filterChatUsers()">
                     <div id="chatUserList">
-                        <div class="chat-user active" onclick="selectChat(null, 'General')">General Group</div>
+                        <div class="chat-user active" onclick="selectChat(null, 'General')">General Group
+                        </div>
                     </div>
                 </div>
                 <div class="chat-area">
@@ -409,7 +414,8 @@
                         <input type="file" id="photoInput" accept="image/*" style="display: none;"
                             onchange="uploadPhoto()">
                         <button type="button" onclick="document.getElementById('photoInput').click()"
-                            style="margin-top: 5px; padding: 5px 10px; font-size: 0.8em;">Change Photo</button>
+                            style="margin-top: 5px; padding: 5px 10px; font-size: 0.8em;">Change
+                            Photo</button>
                     </form>
                 </div>
 
@@ -452,7 +458,8 @@
                         <label>Location</label>
                         <div style="display: flex; gap: 10px;">
                             <input type="text" id="newLocation" placeholder="Enter location or use GPS">
-                            <button type="button" onclick="getGPSLocation()" style="width: auto;">Get GPS</button>
+                            <button type="button" onclick="getGPSLocation()" style="width: auto;">Get
+                                GPS</button>
                         </div>
                     </div>
                     <button type="submit">Update Status</button>
@@ -552,6 +559,69 @@
             </div>
         </div>
 
+
+        <!-- Analytics Section -->
+        <div id="analyticsSection" class="hidden">
+            <h1>Dashboard Analytics</h1>
+
+            <!-- Summary Cards -->
+            <div class="grid-container" style="margin-bottom: 20px;">
+                <div class="card emp-card">
+                    <h3>Total Employees</h3>
+                    <p id="totalEmployees" style="font-size: 2em; font-weight: bold; margin: 10px 0;">--</p>
+                </div>
+                <div class="card emp-card">
+                    <h3>Present Today</h3>
+                    <p id="presentToday" style="font-size: 2em; font-weight: bold; margin: 10px 0; color: #28a745;">--
+                    </p>
+                </div>
+                <div class="card emp-card">
+                    <h3>On Leave</h3>
+                    <p id="onLeaveToday" style="font-size: 2em; font-weight: bold; margin: 10px 0; color: #dc3545;">--
+                    </p>
+                </div>
+                <div class="card emp-card">
+                    <h3>Pending Requests</h3>
+                    <p id="pendingLeaves" style="font-size: 2em; font-weight: bold; margin: 10px 0; color: #ffc107;">--
+                    </p>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px;">
+                <!-- Attendance Chart -->
+                <div class="card"
+                    style="padding: 20px; background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+                    <h3>Attendance Overview</h3>
+                    <canvas id="attendanceChart"></canvas>
+                </div>
+
+                <!-- Leave Trends -->
+                <div class="card"
+                    style="padding: 20px; background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+                    <h3>Leave Trends</h3>
+                    <canvas id="leaveChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Activity Feed -->
+            <div class="card"
+                style="margin-top: 20px; padding: 20px; background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+                <h3>Recent Activity</h3>
+                <div id="activityFeed" style="max-height: 300px; overflow-y: auto;">
+                    <!-- Activity items will be injected here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Calendar Section -->
+        <div id="calendarSection" class="hidden">
+            <h1>Team Calendar</h1>
+            <div class="card"
+                style="padding: 20px; background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+                <div id="calendar"></div>
+            </div>
+        </div>
+
     </div>
 
     <!-- Video Call Overlay -->
@@ -570,6 +640,9 @@
                 <button id="videoBtn" onclick="toggleVideo()"
                     style="padding: 12px 20px; background: #555; color: white; border: none; border-radius: 25px; cursor: pointer;">📹
                     Video</button>
+                <button id="switchCamBtn" onclick="switchCamera()"
+                    style="padding: 12px 20px; background: #555; color: white; border: none; border-radius: 25px; cursor: pointer;">🔄
+                    Switch Cam</button>
                 <button id="screenShareBtn" onclick="toggleScreenShare()" class="hidden"
                     style="padding: 12px 20px; background: #555; color: white; border: none; border-radius: 25px; cursor: pointer;">🖥️
                     Screen</button>
@@ -589,15 +662,26 @@
         style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); z-index: 3001; text-align: center;">
         <h2 id="callerName">Incoming Call...</h2>
         <p id="callType">Voice Call</p>
-        <div style="display: flex; gap: 15px; margin-top: 20px; justify-content: center;">
-            <button onclick="acceptCall()"
-                style="padding: 12px 30px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer;">Accept</button>
+        <div style="display: flex; gap: 15px; margin-top: 20px; justify-content: center; flex-wrap: wrap;">
+            <button onclick="acceptCall(true)"
+                style="padding: 12px 30px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer;">Accept
+                (Video)</button>
+            <button onclick="acceptCall(false)"
+                style="padding: 12px 30px; background: #17a2b8; color: white; border: none; border-radius: 5px; cursor: pointer;">Accept
+                (Audio Only)</button>
             <button onclick="rejectCall()"
                 style="padding: 12px 30px; background: #dc3545; color: white; border: none; border-radius: 5px; cursor: pointer;">Reject</button>
         </div>
     </div>
 
     <script src="/socket.io/socket.io.js"></script>
+    <script src="/lib/chart.js/chart.umd.js"></script>
+    <script src="/lib/fullcalendar-core/index.global.js"></script>
+    <script src="/lib/fullcalendar-daygrid/index.global.js"></script>
+    <script src="theme.js"></script>
+    <script src="mobile-menu.js"></script>
+    <script src="analytics.js"></script>
+    <script src="components/calendar.js"></script>
     <script src="dashboard.js"></script>
 </body>
 
